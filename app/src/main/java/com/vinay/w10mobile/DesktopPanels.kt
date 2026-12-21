@@ -50,7 +50,7 @@ internal fun W10Notepad() {
 internal fun W10Calculator() {
     var expression by remember { mutableStateOf("") }
     var answer by remember { mutableStateOf("0") }
-    val keys = listOf("7","8","9","÷","4","5","6","×","1","2","3","−","C","0",".","+","=")
+    val keys = listOf("7","8","9","÷","4","5","6","×","1","2","3","−","C","0",".","+","⌫","=")
     Column(Modifier.fillMaxSize().padding(10.dp)) {
         Text(expression, fontSize = 22.sp, color = Color.DarkGray)
         Text(answer, fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.Black)
@@ -60,6 +60,7 @@ internal fun W10Calculator() {
                     Button(onClick = {
                         when (key) {
                             "C" -> { expression = ""; answer = "0" }
+                            "⌫" -> { expression = expression.dropLast(1) }
                             "=" -> { answer = w10Evaluate(expression); expression = answer }
                             else -> expression += key
                         }
@@ -72,25 +73,54 @@ internal fun W10Calculator() {
 }
 
 private fun w10Evaluate(raw: String): String = try {
-    val parts = Regex("(?<=[+*/-])|(?=[+*/-])")
-        .split(raw.replace("×", "*").replace("÷", "/").replace("−", "-"))
-        .filter { it.isNotBlank() }
-    var value = parts[0].toDouble()
-    var index = 1
-    while (index + 1 < parts.size) {
-        val next = parts[index + 1].toDouble()
-        value = when (parts[index]) {
-            "+" -> value + next
-            "-" -> value - next
-            "*" -> value * next
-            "/" -> value / next
-            else -> value
-        }
-        index += 2
-    }
+    val value = W10ExpressionParser(raw).parse()
     if (!value.isFinite()) "Error"
     else if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
 } catch (_: Exception) { "Error" }
+
+private class W10ExpressionParser(private val source: String) {
+    private var position = 0
+    fun parse(): Double {
+        val result = expression()
+        skipSpaces()
+        require(position == source.length)
+        return result
+    }
+    private fun expression(): Double {
+        var value = term()
+        while (true) {
+            skipSpaces()
+            value = when { consume('+') -> value + term(); consume('-') -> value - term(); else -> return value }
+        }
+    }
+    private fun term(): Double {
+        var value = factor()
+        while (true) {
+            skipSpaces()
+            value = when { consume('*') || consume('×') -> value * factor(); consume('/') || consume('÷') -> value / factor(); else -> return value }
+        }
+    }
+    private fun factor(): Double {
+        skipSpaces()
+        if (consume('+')) return factor()
+        if (consume('-') || consume('−')) return -factor()
+        val start = position
+        var decimalSeen = false
+        while (position < source.length) {
+            val ch = source[position]
+            if (ch.isDigit()) position++
+            else if (ch == '.' && !decimalSeen) { decimalSeen = true; position++ }
+            else break
+        }
+        require(position > start)
+        return source.substring(start, position).toDouble()
+    }
+    private fun consume(expected: Char): Boolean {
+        if (position < source.length && source[position] == expected) { position++; return true }
+        return false
+    }
+    private fun skipSpaces() { while (position < source.length && source[position].isWhitespace()) position++ }
+}
 
 private data class W10BrowserTab(val url: String, val title: String)
 
