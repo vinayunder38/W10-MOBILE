@@ -56,6 +56,12 @@ fun DesktopScreen() {
                             snapSide = 0
                         )
                     },
+                    onResize = { dx, dy, width, height ->
+                        active = window.copy(
+                            widthFraction = (window.widthFraction + dx / width).coerceIn(0.55f, 0.98f),
+                            heightFraction = (window.heightFraction + dy / height).coerceIn(0.45f, 0.94f)
+                        )
+                    },
                     onSnap = { side ->
                         active = window.copy(
                             snapSide = side,
