@@ -1,0 +1,2 @@
+# Feature modules
+Planned independent packages: browser, filemanager, lockscreen, wallpaper, calculator, notepad and wincompat. Current starter panels are temporarily hosted in DesktopPanels.kt and connected through the modular desktop shell.
