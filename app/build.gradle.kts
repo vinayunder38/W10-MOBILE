@@ -33,5 +33,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("org.mozilla.geckoview:geckoview-stable:164.0.20261220094423")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
