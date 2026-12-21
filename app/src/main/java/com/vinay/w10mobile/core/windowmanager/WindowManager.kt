@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 fun WindowManager(
     state: WindowState,
     onMinimize: () -> Unit,
+    onToggleMaximize: () -> Unit,
     onClose: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -26,9 +27,9 @@ fun WindowManager(
             Modifier.align(Alignment.Center)
                 .fillMaxWidth(if (state.maximized) 1f else 0.94f)
                 .fillMaxHeight(if (state.maximized) 1f else 0.78f),
-            shape = RoundedCornerShape(12.dp),
+            shape = if (state.maximized) RoundedCornerShape(0.dp) else RoundedCornerShape(12.dp),
             color = Color(0xFFF4F6FA),
-            shadowElevation = 18.dp
+            shadowElevation = if (state.maximized) 0.dp else 18.dp
         ) {
             Column {
                 Row(
@@ -37,6 +38,9 @@ fun WindowManager(
                 ) {
                     Text(state.title, Modifier.weight(1f).padding(start = 14.dp), fontWeight = FontWeight.SemiBold)
                     IconButton(onClick = onMinimize) { Icon(Icons.Default.Minimize, "Minimize") }
+                    IconButton(onClick = onToggleMaximize) {
+                        Text(if (state.maximized) "❐" else "□", color = Color(0xFF24364B))
+                    }
                     IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Close") }
                 }
                 content()
