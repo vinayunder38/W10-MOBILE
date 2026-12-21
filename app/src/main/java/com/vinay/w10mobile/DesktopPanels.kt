@@ -6,12 +6,19 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -19,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.documentfile.provider.DocumentFile
 
 @Composable
 internal fun W10Notepad() {
@@ -107,19 +115,93 @@ internal fun W10Browser() {
 @Composable
 internal fun W10Files() {
     val context = LocalContext.current
-    var selected by remember { mutableStateOf("Choose a file from device storage.") }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    val prefs = remember { context.getSharedPreferences("w10_files", 0) }
+    var rootUri by remember { mutableStateOf(prefs.getString("tree_uri", null)?.let(Uri::parse)) }
+    var currentUri by remember { mutableStateOf(rootUri) }
+    var refresh by remember { mutableIntStateOf(0) }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
-            selected = uri.lastPathSegment ?: uri.toString()
-            try { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            catch (_: Exception) { }
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            } catch (_: Exception) { }
+            rootUri = uri
+            currentUri = uri
+            prefs.edit().putString("tree_uri", uri.toString()).apply()
         }
     }
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(Icons.Default.FolderOpen, null, tint = Color(0xFF2878B9))
-        Text("Device files", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        Text(selected, color = Color.DarkGray)
-        Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text("Browse device storage") }
-        Text("Android's secure file picker controls access.", color = Color.Gray, fontSize = 12.sp)
+    val currentFolder = remember(currentUri, refresh) {
+        currentUri?.let { DocumentFile.fromTreeUri(context, it) }
+    }
+    val entries = remember(currentUri, refresh) {
+        currentFolder?.listFiles()?.sortedWith(compareBy<DocumentFile> { !it.isDirectory }.thenBy { it.name?.lowercase() ?: "" })
+            ?: emptyList()
+    }
+
+    Column(Modifier.fillMaxSize().padding(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.FolderOpen, null, tint = Color(0xFF2878B9))
+            Text(" File Manager", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = { folderPicker.launch(null) }) { Text(if (rootUri == null) "Choose folder" else "Change") }
+        }
+        if (rootUri == null) {
+            Text("Choose a folder to browse its files. Android will ask you to grant access.")
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = {
+                        val parent = currentFolder?.parentFile
+                        if (parent != null && parent.uri != currentUri) currentUri = parent.uri
+                        else currentUri = rootUri
+                    },
+                    enabled = currentUri != rootUri
+                ) { Icon(Icons.Default.ArrowBack, "Back") }
+                Text(currentFolder?.name ?: "Selected folder", maxLines = 1, modifier = Modifier.weight(1f))
+                IconButton(onClick = { refresh++ }) { Text("↻") }
+            }
+            HorizontalDivider()
+            if (entries.isEmpty()) {
+                Text("This folder is empty or cannot be read.", modifier = Modifier.padding(12.dp), color = Color.Gray)
+            } else {
+                LazyColumn {
+                    items(entries, key = { it.uri.toString() }) { file ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                if (file.isDirectory) {
+                                    currentUri = file.uri
+                                } else {
+                                    val view = Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(file.uri, context.contentResolver.getType(file.uri) ?: "*/*")
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    try { context.startActivity(view) }
+                                    catch (_: Exception) {
+                                        android.widget.Toast.makeText(context, "No app found to open this file", android.widget.Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }.padding(horizontal = 8.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                if (file.isDirectory) Icons.Default.Folder else Icons.Default.InsertDriveFile,
+                                null, tint = if (file.isDirectory) Color(0xFF2878B9) else Color.Gray
+                            )
+                            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                Text(file.name ?: "Unnamed", maxLines = 1)
+                                Text(
+                                    if (file.isDirectory) "Folder" else file.type ?: "File",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Color.Gray
+                                )
+                            }
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text("Access is limited to folders you select. Files open in compatible Android apps.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
     }
 }
