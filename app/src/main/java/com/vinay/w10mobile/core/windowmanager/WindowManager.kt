@@ -12,7 +12,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 @Composable fun WindowManager(state:WindowState,onMinimize:()->Unit,onClose:()->Unit,content:@Composable ColumnScope.()->Unit){
- Surface(Modifier.align(Alignment.Center).fillMaxWidth(if(state.maximized)1f else .94f).fillMaxHeight(if(state.maximized)1f else .78f),shape=RoundedCornerShape(12.dp),color=Color(0xFFF4F6FA),shadowElevation=18.dp){
+ Box(Modifier.fillMaxSize()) { Surface(Modifier.align(Alignment.Center).fillMaxWidth(if(state.maximized)1f else .94f).fillMaxHeight(if(state.maximized)1f else .78f),shape=RoundedCornerShape(12.dp),color=Color(0xFFF4F6FA),shadowElevation=18.dp){
   Column{Row(Modifier.fillMaxWidth().background(Color(0xFFE4EAF2)),verticalAlignment=Alignment.CenterVertically){Text(state.title,Modifier.weight(1f).padding(start=14.dp),fontWeight=FontWeight.SemiBold);IconButton(onClick=onMinimize){Icon(Icons.Default.Minimize,"Minimize")};IconButton(onClick=onClose){Icon(Icons.Default.Close,"Close")}};content()}
  }
 }
