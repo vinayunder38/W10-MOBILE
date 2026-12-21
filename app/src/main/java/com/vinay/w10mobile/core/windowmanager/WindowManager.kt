@@ -2,6 +2,7 @@ package com.vinay.w10mobile.core.windowmanager
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,6 +28,7 @@ fun WindowManager(
     onMove: (Float, Float) -> Unit,
     onSnap: (Int) -> Unit,
     onResize: (Float, Float, Float, Float) -> Unit,
+    onFocus: () -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val alignment = when (state.snapSide) {
@@ -58,7 +60,8 @@ fun WindowManager(
                     Text(
                         state.title,
                         Modifier.weight(1f).padding(start = 14.dp)
-                            .pointerInput(state.appId, state.maximized) {
+                            .pointerInput(state.windowId) { detectTapGestures(onTap = { onFocus() }) }
+                            .pointerInput(state.windowId, state.maximized) {
                                 detectDragGestures { change, drag ->
                                     change.consume()
                                     if (!state.maximized) onMove(drag.x, drag.y)
