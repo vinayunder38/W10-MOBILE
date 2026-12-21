@@ -81,7 +81,7 @@ fun WindowManager(
                             "◢",
                             modifier = Modifier.align(Alignment.BottomEnd)
                                 .padding(5.dp)
-                                .pointerInput(state.appId, maxWidth, maxHeight) {
+                                .pointerInput(state.appId, availableWidth, availableHeight) {
                                     detectDragGestures { change, drag ->
                                         change.consume()
                                         onResize(drag.x, drag.y, availableWidth, availableHeight)
