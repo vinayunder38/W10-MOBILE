@@ -8,6 +8,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebChromeClient
 import android.webkit.URLUtil
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import java.io.ByteArrayInputStream
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -137,6 +140,9 @@ internal fun W10Browser() {
             addAll(prefs.getStringSet("bookmarks", emptySet())?.toList()?.sorted() ?: emptyList())
         }
     }
+    var extensionsEnabled by remember { mutableStateOf(prefs.getBoolean("extensions_enabled", true)) }
+    var showExtensions by remember { mutableStateOf(false) }
+    var customScript by remember { mutableStateOf(prefs.getString("custom_script", "") ?: "") }
     val activeTab = tabs.getOrNull(selectedIndex) ?: tabs.first()
     val activeUrl = activeTab.url
 
@@ -168,6 +174,7 @@ internal fun W10Browser() {
                 }
             }, enabled = tabs.size < 5) { Text("+ Tab") }
             Text(" ${tabs.size}/5 ", style = MaterialTheme.typography.labelSmall)
+            TextButton(onClick = { showExtensions = true }) { Text("Extensions") }
             TextButton(onClick = {
                 if (bookmarks.contains(activeUrl)) bookmarks.remove(activeUrl) else bookmarks.add(activeUrl)
                 prefs.edit().putStringSet("bookmarks", bookmarks.toSet()).apply()
@@ -239,8 +246,19 @@ internal fun W10Browser() {
                     settings.loadsImagesAutomatically = true
                     webChromeClient = WebChromeClient()
                     webViewClient = object : WebViewClient() {
+                        private val blockedHosts = setOf("doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com", "adnxs.com", "connect.facebook.net")
+                        override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                            val host = request?.url?.host?.lowercase() ?: return super.shouldInterceptRequest(view, request)
+                            if (extensionsEnabled && blockedHosts.any { host == it || host.endsWith(".$it") }) {
+                                return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                            }
+                            return super.shouldInterceptRequest(view, request)
+                        }
                         override fun onPageFinished(view: WebView, url: String) {
                             super.onPageFinished(view, url)
+                            if (extensionsEnabled && customScript.isNotBlank()) {
+                                view.evaluateJavascript("(function(){try{" + customScript + "}catch(e){}})();", null)
+                            }
                             address = url
                             if (selectedIndex in tabs.indices) {
                                 tabs[selectedIndex] = tabs[selectedIndex].copy(
@@ -274,6 +292,39 @@ internal fun W10Browser() {
                 }
             },
             modifier = Modifier.fillMaxSize()
+        )
+    }
+    if (showExtensions) {
+        AlertDialog(
+            onDismissRequest = { showExtensions = false },
+            title = { Text("Browser extensions") },
+            text = {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Enable extensions & tracker blocking", modifier = Modifier.weight(1f))
+                        Switch(checked = extensionsEnabled, onCheckedChange = {
+                            extensionsEnabled = it
+                            prefs.edit().putBoolean("extensions_enabled", it).apply()
+                        })
+                    }
+                    Text("Custom userscript (JavaScript)", style = MaterialTheme.typography.titleSmall)
+                    OutlinedTextField(
+                        value = customScript,
+                        onValueChange = { customScript = it },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp),
+                        placeholder = { Text("document.body.style.fontFamily = 'Arial';") }
+                    )
+                    Text("Runs after pages load. Only add code you trust.", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    prefs.edit().putString("custom_script", customScript).apply()
+                    showExtensions = false
+                    webView?.reload()
+                }) { Text("Save & reload") }
+            },
+            dismissButton = { TextButton(onClick = { showExtensions = false }) { Text("Cancel") } }
         )
     }
 }
