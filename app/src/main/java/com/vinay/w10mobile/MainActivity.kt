@@ -26,7 +26,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Blue = Color(0xFF0878D1)
 private data class DesktopApp(val name: String, val icon: ImageVector)
 
 class MainActivity : ComponentActivity() {
@@ -53,10 +52,7 @@ private fun W10Desktop() {
             Text("W10 Mobile", color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(14.dp))
             LazyVerticalGrid(columns = GridCells.Fixed(3), modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(8.dp)) {
                 items(apps) { app ->
-                    Column(
-                        Modifier.padding(8.dp).clickable { activeWindow = app.name }.padding(8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
+                    Column(Modifier.padding(8.dp).clickable { activeWindow = app.name }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(app.icon, app.name, tint = Color.White, modifier = Modifier.size(34.dp))
                         Text(app.name, color = Color.White, fontSize = 12.sp)
                     }
@@ -64,10 +60,7 @@ private fun W10Desktop() {
             }
         }
         if (activeWindow != null) {
-            Surface(
-                modifier = Modifier.align(Alignment.Center).fillMaxWidth(0.92f).fillMaxHeight(0.62f),
-                shape = RoundedCornerShape(12.dp), color = Color(0xFFF4F6FA), shadowElevation = 16.dp
-            ) {
+            Surface(Modifier.align(Alignment.Center).fillMaxWidth(0.92f).fillMaxHeight(0.62f), shape = RoundedCornerShape(12.dp), color = Color(0xFFF4F6FA), shadowElevation = 16.dp) {
                 Column {
                     Row(Modifier.fillMaxWidth().background(Color(0xFFE4EAF2)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(activeWindow ?: "", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -75,7 +68,7 @@ private fun W10Desktop() {
                     }
                     when (activeWindow) {
                         "Settings" -> SettingsPanel()
-                        "Notepad" -> var note by remember { mutableStateOf("") }; TextField(note, { note = it }, Modifier.fillMaxSize(), placeholder = { Text("Start typing...") })
+                        "Notepad" -> NotepadPanel()
                         "Calculator" -> Text("Calculator is coming in the next milestone.", Modifier.padding(16.dp))
                         "Browser" -> Text("Browser engine will be added in a later milestone.", Modifier.padding(16.dp))
                         else -> Text("File manager is planned for the next milestone.", Modifier.padding(16.dp))
@@ -99,17 +92,20 @@ private fun W10Desktop() {
                 }
             }
         }
-        Row(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(54.dp).background(Color(0xE8172438)),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = { startOpen = !startOpen }) { Icon(Icons.Default.Window, "Start", tint = Color.White) }
+        Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(54.dp).background(Color(0xE8172438)), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { startOpen = !startOpen }) { Icon(Icons.Default.Menu, "Start", tint = Color.White) }
             IconButton(onClick = { activeWindow = "Browser" }) { Icon(Icons.Default.Language, "Browser", tint = Color.White) }
             IconButton(onClick = { activeWindow = "Settings" }) { Icon(Icons.Default.Settings, "Settings", tint = Color.White) }
             Spacer(Modifier.weight(1f))
             Text(SimpleDateFormat("HH:mm  dd/MM", Locale.getDefault()).format(Date()), color = Color.White, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp))
         }
     }
+}
+
+@Composable
+private fun NotepadPanel() {
+    var note by remember { mutableStateOf("") }
+    TextField(value = note, onValueChange = { note = it }, modifier = Modifier.fillMaxSize(), placeholder = { Text("Start typing...") })
 }
 
 @Composable
