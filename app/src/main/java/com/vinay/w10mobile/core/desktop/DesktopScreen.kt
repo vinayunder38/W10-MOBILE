@@ -59,7 +59,7 @@ fun DesktopScreen() {
             DesktopIcons(apps) { app -> openApp(app) }
         }
 
-        windows.toList().forEach { window ->
+        for (window in windows.toList()) {
             if (!window.minimized) {
                 WindowManager(
                     state = window,
