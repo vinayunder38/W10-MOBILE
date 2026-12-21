@@ -1,9 +1,13 @@
 package com.vinay.w10mobile
 
 import android.content.Intent
+import android.app.DownloadManager
+import android.os.Environment
 import android.net.Uri
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
+import android.webkit.URLUtil
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -88,27 +92,159 @@ private fun w10Evaluate(raw: String): String = try {
     else if (value % 1.0 == 0.0) value.toLong().toString() else value.toString()
 } catch (_: Exception) { "Error" }
 
+private data class W10BrowserTab(val url: String, val title: String)
+
 @Composable
 internal fun W10Browser() {
-    var address by remember { mutableStateOf("https://www.google.com") }
-    var page by remember { mutableStateOf("https://www.google.com") }
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth()) {
-            OutlinedTextField(address, { address = it }, Modifier.weight(1f), singleLine = true,
-                placeholder = { Text("Search or enter URL") })
-            IconButton(onClick = {
-                page = if (address.startsWith("http")) address
-                else "https://www.google.com/search?q=" + Uri.encode(address)
-            }) { Icon(Icons.Default.ArrowForward, "Go") }
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("w10_browser", 0) }
+    val tabs = remember { mutableStateListOf(W10BrowserTab("https://www.google.com", "New tab")) }
+    var selectedIndex by remember { mutableIntStateOf(0) }
+    var address by remember { mutableStateOf(tabs[0].url) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+    val bookmarks = remember {
+        mutableStateListOf<String>().apply {
+            addAll(prefs.getStringSet("bookmarks", emptySet())?.toList()?.sorted() ?: emptyList())
         }
-        AndroidView(factory = { context ->
-            WebView(context).apply {
-                settings.javaScriptEnabled = true
-                settings.domStorageEnabled = true
-                webViewClient = WebViewClient()
-                loadUrl(page)
+    }
+    val activeTab = tabs.getOrNull(selectedIndex) ?: tabs.first()
+    val activeUrl = activeTab.url
+
+    fun navigate(raw: String) {
+        val input = raw.trim()
+        if (input.isEmpty()) return
+        val target = when {
+            input.startsWith("https://", true) || input.startsWith("http://", true) -> input
+            input.contains(".") && !input.contains(" ") -> "https://$input"
+            else -> "https://www.google.com/search?q=" + Uri.encode(input)
+        }
+        address = target
+        tabs[selectedIndex] = tabs[selectedIndex].copy(url = target)
+    }
+
+    LaunchedEffect(activeUrl) {
+        address = activeUrl
+        webView?.let { view ->
+            if (view.url != activeUrl) view.loadUrl(activeUrl)
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = {
+                if (tabs.size < 5) {
+                    tabs.add(W10BrowserTab("https://www.google.com", "New tab"))
+                    selectedIndex = tabs.lastIndex
+                }
+            }, enabled = tabs.size < 5) { Text("+ Tab") }
+            Text(" ${tabs.size}/5 ", style = MaterialTheme.typography.labelSmall)
+            TextButton(onClick = {
+                if (bookmarks.contains(activeUrl)) bookmarks.remove(activeUrl) else bookmarks.add(activeUrl)
+                prefs.edit().putStringSet("bookmarks", bookmarks.toSet()).apply()
+            }) { Text(if (bookmarks.contains(activeUrl)) "★" else "☆") }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = address, onValueChange = { address = it },
+                modifier = Modifier.weight(1f), singleLine = true,
+                placeholder = { Text("Search or enter URL") }
+            )
+            IconButton(onClick = { navigate(address) }) {
+                Icon(Icons.Default.ArrowForward, "Go")
             }
-        }, update = { it.loadUrl(page) }, modifier = Modifier.fillMaxSize())
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { webView?.takeIf { it.canGoBack() }?.goBack() }) { Text("←") }
+            TextButton(onClick = { webView?.takeIf { it.canGoForward() }?.goForward() }) { Text("→") }
+            TextButton(onClick = { webView?.reload() }) { Text("↻") }
+            TextButton(onClick = { navigate("https://www.google.com") }) { Text("Home") }
+        }
+        if (bookmarks.isNotEmpty()) {
+            androidx.compose.foundation.lazy.LazyRow(
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(bookmarks) { saved ->
+                    AssistChip(
+                        onClick = { navigate(saved) },
+                        label = { Text(Uri.parse(saved).host ?: saved, maxLines = 1) },
+                        trailingIcon = {
+                            TextButton(onClick = {
+                                bookmarks.remove(saved)
+                                prefs.edit().putStringSet("bookmarks", bookmarks.toSet()).apply()
+                            }) { Text("×") }
+                        }
+                    )
+                }
+            }
+        }
+        if (tabs.size > 1) {
+            androidx.compose.foundation.lazy.LazyRow(
+                contentPadding = PaddingValues(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                items(tabs.size) { index ->
+                    FilterChip(
+                        selected = selectedIndex == index,
+                        onClick = { selectedIndex = index },
+                        label = { Text(tabs[index].title.take(14), maxLines = 1) },
+                        trailingIcon = {
+                            TextButton(onClick = {
+                                if (tabs.size > 1) {
+                                    tabs.removeAt(index)
+                                    if (selectedIndex >= tabs.size) selectedIndex = tabs.lastIndex
+                                    else if (index < selectedIndex) selectedIndex--
+                                }
+                            }) { Text("×") }
+                        }
+                    )
+                }
+            }
+        }
+        AndroidView(
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.loadsImagesAutomatically = true
+                    webChromeClient = WebChromeClient()
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageFinished(view: WebView, url: String) {
+                            super.onPageFinished(view, url)
+                            address = url
+                            if (selectedIndex in tabs.indices) {
+                                tabs[selectedIndex] = tabs[selectedIndex].copy(
+                                    url = url,
+                                    title = view.title?.takeIf { it.isNotBlank() } ?: url
+                                )
+                            }
+                        }
+                    }
+                    setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                        try {
+                            val request = DownloadManager.Request(Uri.parse(url))
+                                .setMimeType(mimeType)
+                                .addRequestHeader("User-Agent", userAgent)
+                                .setTitle(URLUtil.guessFileName(url, contentDisposition, mimeType))
+                                .setDescription("Downloading file")
+                                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                .setDestinationInExternalPublicDir(
+                                    Environment.DIRECTORY_DOWNLOADS,
+                                    URLUtil.guessFileName(url, contentDisposition, mimeType)
+                                )
+                            (ctx.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as DownloadManager)
+                                .enqueue(request)
+                            android.widget.Toast.makeText(ctx, "Download started", android.widget.Toast.LENGTH_SHORT).show()
+                        } catch (_: Exception) {
+                            android.widget.Toast.makeText(ctx, "Download could not start", android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    webView = this
+                    loadUrl(activeUrl)
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 
