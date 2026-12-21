@@ -2,6 +2,7 @@ package com.vinay.w10mobile.core.windowmanager
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,6 +27,7 @@ fun WindowManager(
     onClose: () -> Unit,
     onMove: (Float, Float) -> Unit,
     onSnap: (Int) -> Unit,
+    onResize: (Float, Float, Float, Float) -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val alignment = when (state.snapSide) {
@@ -33,18 +35,16 @@ fun WindowManager(
         1 -> Alignment.CenterEnd
         else -> Alignment.Center
     }
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         Surface(
             Modifier.align(alignment)
                 .offset { IntOffset(state.offsetX.roundToInt(), state.offsetY.roundToInt()) }
-                .fillMaxWidth(
-                    when {
-                        state.maximized -> 1f
-                        state.snapSide != 0 -> 0.5f
-                        else -> 0.94f
-                    }
-                )
-                .fillMaxHeight(if (state.maximized) 1f else 0.78f),
+                .width(maxWidth * when {
+                    state.maximized -> 1f
+                    state.snapSide != 0 -> 0.5f
+                    else -> state.widthFraction.coerceIn(0.55f, 0.98f)
+                })
+                .height(maxHeight * if (state.maximized) 1f else state.heightFraction.coerceIn(0.45f, 0.94f)),
             shape = if (state.maximized) RoundedCornerShape(0.dp) else RoundedCornerShape(12.dp),
             color = Color(0xFFF4F6FA),
             shadowElevation = if (state.maximized) 0.dp else 18.dp
@@ -73,7 +73,23 @@ fun WindowManager(
                     }
                     IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Close") }
                 }
-                content()
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    content()
+                    if (!state.maximized && state.snapSide == 0) {
+                        Text(
+                            "◢",
+                            modifier = Modifier.align(Alignment.BottomEnd)
+                                .padding(5.dp)
+                                .pointerInput(state.appId, maxWidth, maxHeight) {
+                                    detectDragGestures { change, drag ->
+                                        change.consume()
+                                        onResize(drag.x, drag.y, maxWidth.value, maxHeight.value)
+                                    }
+                                },
+                            color = Color(0xFF52677F)
+                        )
+                    }
+                }
             }
         }
     }
