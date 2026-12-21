@@ -132,6 +132,7 @@ internal fun W10Browser() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("w10_browser", 0) }
     var useGeckoEngine by remember { mutableStateOf(false) }
+    var showChromiumInstall by remember { mutableStateOf(false) }
     if (useGeckoEngine) {
         W10GeckoBrowser(onBack = { useGeckoEngine = false })
         return
@@ -180,7 +181,16 @@ internal fun W10Browser() {
             }, enabled = tabs.size < 5) { Text("+ Tab") }
             Text(" ${tabs.size}/5 ", style = MaterialTheme.typography.labelSmall)
             TextButton(onClick = { showExtensions = true }) { Text("Extensions") }
-            TextButton(onClick = { useGeckoEngine = true }) { Text("Firefox engine") }
+            TextButton(onClick = {
+                val chromiumIntent = context.packageManager.getLaunchIntentForPackage("io.github.jqssun.helium")
+                if (chromiumIntent != null) {
+                    try { context.startActivity(chromiumIntent) }
+                    catch (_: Exception) { showChromiumInstall = true }
+                } else {
+                    showChromiumInstall = true
+                }
+            }) { Text("Chrome extensions") }
+            TextButton(onClick = { useGeckoEngine = true }) { Text("Firefox add-ons") }
             TextButton(onClick = {
                 if (bookmarks.contains(activeUrl)) bookmarks.remove(activeUrl) else bookmarks.add(activeUrl)
                 prefs.edit().putStringSet("bookmarks", bookmarks.toSet()).apply()
@@ -300,6 +310,27 @@ internal fun W10Browser() {
             modifier = Modifier.fillMaxSize()
         )
     }
+    if (showChromiumInstall) {
+        AlertDialog(
+            onDismissRequest = { showChromiumInstall = false },
+            title = { Text("Chrome extensions browser") },
+            text = {
+                Text("W10 Mobile's built-in WebView cannot run Chrome extensions. Install Titanium Browser (Chromium-based) to use Chrome Web Store extensions. It opens as a separate Android app; it is not embedded inside the W10 desktop window.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showChromiumInstall = false
+                    val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=io.github.jqssun.helium"))
+                    val web = Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=io.github.jqssun.helium"))
+                    try { context.startActivity(market) } catch (_: Exception) { context.startActivity(web) }
+                }) { Text("Get Titanium Browser") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showChromiumInstall = false }) { Text("Not now") }
+            }
+        )
+    }
+
     if (showExtensions) {
         AlertDialog(
             onDismissRequest = { showExtensions = false },
