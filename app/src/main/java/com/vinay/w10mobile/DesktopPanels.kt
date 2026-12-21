@@ -177,14 +177,20 @@ internal fun W10Browser() {
             Text(" ${tabs.size}/5 ", style = MaterialTheme.typography.labelSmall)
             TextButton(onClick = { showExtensions = true }) { Text("Extensions") }
             TextButton(onClick = {
-                val chromiumIntent = context.packageManager.getLaunchIntentForPackage("io.github.jqssun.helium")
-                if (chromiumIntent != null) {
-                    try { context.startActivity(chromiumIntent) }
-                    catch (_: Exception) { showChromiumInstall = true }
-                } else {
+                val chromiumPackage = "io.github.jqssun.helium"
+                val chromiumIntent = Intent(Intent.ACTION_VIEW, Uri.parse(activeUrl)).apply {
+                    setPackage(chromiumPackage)
+                }
+                try {
+                    if (context.packageManager.resolveActivity(chromiumIntent, 0) != null) {
+                        context.startActivity(chromiumIntent)
+                    } else {
+                        showChromiumInstall = true
+                    }
+                } catch (_: Exception) {
                     showChromiumInstall = true
                 }
-            }) { Text("Chrome extensions") }
+            }) { Text("Open with extensions") }
             TextButton(onClick = {
                 if (bookmarks.contains(activeUrl)) bookmarks.remove(activeUrl) else bookmarks.add(activeUrl)
                 prefs.edit().putStringSet("bookmarks", bookmarks.toSet()).apply()
