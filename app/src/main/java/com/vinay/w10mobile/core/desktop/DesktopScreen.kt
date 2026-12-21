@@ -1,5 +1,8 @@
 package com.vinay.w10mobile.core.desktop
 
+import android.app.WallpaperManager
+import android.content.ComponentName
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -55,7 +58,7 @@ fun DesktopScreen() {
 
     Box(Modifier.fillMaxSize().background(background)) {
         Column(Modifier.fillMaxSize().padding(bottom = 58.dp)) {
-            Text("W10 Mobile", color = desktopText, modifier = Modifier.padding(14.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {\n                Text("W10 Mobile", color = desktopText, modifier = Modifier.weight(1f))\n                TextButton(onClick = {\n                    val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {\n                        putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(context, com.vinay.w10mobile.wallpaper.W10LiveWallpaperService::class.java))\n                    }\n                    try { context.startActivity(intent) } catch (_: Exception) {\n                        android.widget.Toast.makeText(context, "Live wallpaper settings unavailable", android.widget.Toast.LENGTH_SHORT).show()\n                    }\n                }) { Text("Live wallpaper", color = desktopText) }\n            }
             DesktopIcons(apps) { app -> openApp(app) }
         }
 
