@@ -40,8 +40,30 @@ fun DesktopScreen() {
                 WindowManager(
                     state = window,
                     onMinimize = { active = window.copy(minimized = true) },
-                    onToggleMaximize = { active = window.copy(maximized = !window.maximized) },
-                    onClose = { active = null }
+                    onToggleMaximize = {
+                        active = window.copy(
+                            maximized = !window.maximized,
+                            snapSide = 0,
+                            offsetX = 0f,
+                            offsetY = 0f
+                        )
+                    },
+                    onClose = { active = null },
+                    onMove = { dx, dy ->
+                        active = window.copy(
+                            offsetX = (window.offsetX + dx).coerceIn(-420f, 420f),
+                            offsetY = (window.offsetY + dy).coerceIn(-520f, 520f),
+                            snapSide = 0
+                        )
+                    },
+                    onSnap = { side ->
+                        active = window.copy(
+                            snapSide = side,
+                            maximized = false,
+                            offsetX = 0f,
+                            offsetY = 0f
+                        )
+                    }
                 ) {
                     when (window.appId) {
                         "Settings" -> SettingsScreen(
