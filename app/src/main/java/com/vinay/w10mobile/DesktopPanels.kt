@@ -131,12 +131,7 @@ private data class W10BrowserTab(val url: String, val title: String)
 internal fun W10Browser() {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("w10_browser", 0) }
-    var useGeckoEngine by remember { mutableStateOf(false) }
     var showChromiumInstall by remember { mutableStateOf(false) }
-    if (useGeckoEngine) {
-        W10GeckoBrowser(onBack = { useGeckoEngine = false })
-        return
-    }
     val tabs = remember { mutableStateListOf(W10BrowserTab("https://www.google.com", "New tab")) }
     var selectedIndex by remember { mutableIntStateOf(0) }
     var address by remember { mutableStateOf(tabs[0].url) }
@@ -190,7 +185,6 @@ internal fun W10Browser() {
                     showChromiumInstall = true
                 }
             }) { Text("Chrome extensions") }
-            TextButton(onClick = { useGeckoEngine = true }) { Text("Firefox add-ons") }
             TextButton(onClick = {
                 if (bookmarks.contains(activeUrl)) bookmarks.remove(activeUrl) else bookmarks.add(activeUrl)
                 prefs.edit().putStringSet("bookmarks", bookmarks.toSet()).apply()
