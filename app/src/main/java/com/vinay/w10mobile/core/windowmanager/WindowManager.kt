@@ -35,6 +35,8 @@ fun WindowManager(
         else -> Alignment.Center
     }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        val availableWidth = maxWidth.value
+        val availableHeight = maxHeight.value
         Surface(
             Modifier.align(alignment)
                 .offset { IntOffset(state.offsetX.roundToInt(), state.offsetY.roundToInt()) }
@@ -82,7 +84,7 @@ fun WindowManager(
                                 .pointerInput(state.appId, maxWidth, maxHeight) {
                                     detectDragGestures { change, drag ->
                                         change.consume()
-                                        onResize(drag.x, drag.y, maxWidth.value, maxHeight.value)
+                                        onResize(drag.x, drag.y, availableWidth, availableHeight)
                                     }
                                 },
                             color = Color(0xFF52677F)
