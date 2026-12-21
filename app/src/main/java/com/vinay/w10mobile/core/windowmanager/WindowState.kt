@@ -7,5 +7,7 @@ data class WindowState(
     val maximized: Boolean = false,
     val offsetX: Float = 0f,
     val offsetY: Float = 0f,
-    val snapSide: Int = 0
+    val snapSide: Int = 0,
+    val widthFraction: Float = 0.94f,
+    val heightFraction: Float = 0.78f
 )
