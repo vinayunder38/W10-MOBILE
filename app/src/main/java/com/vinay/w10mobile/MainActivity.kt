@@ -68,10 +68,10 @@ private fun W10Desktop() {
                     }
                     when (activeWindow) {
                         "Settings" -> SettingsPanel()
-                        "Notepad" -> NotepadPanel()
-                        "Calculator" -> Text("Calculator is coming in the next milestone.", Modifier.padding(16.dp))
-                        "Browser" -> Text("Browser engine will be added in a later milestone.", Modifier.padding(16.dp))
-                        else -> Text("File manager is planned for the next milestone.", Modifier.padding(16.dp))
+                        "Notepad" -> W10Notepad()
+                        "Calculator" -> W10Calculator()
+                        "Browser" -> W10Browser()
+                        else -> W10Files()
                     }
                 }
             }
