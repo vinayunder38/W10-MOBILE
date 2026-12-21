@@ -1,14 +1,38 @@
 package com.vinay.w10mobile.core.settings
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
-@Composable fun SettingsScreen(){
- val ctx=LocalContext.current;val prefs= remember{ctx.getSharedPreferences("w10_settings",0)}
- var dark by remember{mutableStateOf(prefs.getBoolean("dark",true))};var about by remember{mutableStateOf(false)}
- Column(Modifier.fillMaxSize().padding(16.dp)){Text("System Settings",fontSize=21.sp,fontWeight=FontWeight.Bold);Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("Dark desktop mode",Modifier.weight(1f));Switch(dark,{dark=it;prefs.edit().putBoolean("dark",it).apply()})};HorizontalDivider();TextButton(onClick={about=!about}){Text("About W10 Mobile")};if(about)Text("Version 0.2.0\nAndroid desktop experience.")}
+
+@Composable
+fun SettingsScreen(
+    darkMode: Boolean,
+    onDarkModeChange: (Boolean) -> Unit
+) {
+    var aboutVisible = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Text("System Settings", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Dark desktop mode", fontWeight = FontWeight.Medium)
+                Text("Use a darker Windows-style desktop", style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(checked = darkMode, onCheckedChange = onDarkModeChange)
+        }
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
+        TextButton(onClick = { aboutVisible.value = !aboutVisible.value }) {
+            Text("About W10 Mobile")
+        }
+        if (aboutVisible.value) {
+            Text("Version 0.3.0\nA lightweight Android desktop experience.")
+        }
+    }
 }
