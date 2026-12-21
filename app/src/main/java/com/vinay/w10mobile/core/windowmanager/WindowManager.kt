@@ -2,7 +2,6 @@ package com.vinay.w10mobile.core.windowmanager
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -74,7 +73,7 @@ fun WindowManager(
                     IconButton(onClick = onClose) { Icon(Icons.Default.Close, "Close") }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    content()
+                    Column(Modifier.fillMaxSize()) { content() }
                     if (!state.maximized && state.snapSide == 0) {
                         Text(
                             "◢",
