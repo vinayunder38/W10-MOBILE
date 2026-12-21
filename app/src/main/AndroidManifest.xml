@@ -5,6 +5,14 @@
         android:label="W10 Mobile"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true">
+        <service
+            android:name=".wallpaper.W10LiveWallpaperService"
+            android:label="W10 Animated Wallpaper"
+            android:permission="android.permission.BIND_WALLPAPER"
+            android:exported="true">
+            <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/w10_live_wallpaper" />
+        </service>
         <activity
             android:name=".MainActivity"
             android:exported="true">
