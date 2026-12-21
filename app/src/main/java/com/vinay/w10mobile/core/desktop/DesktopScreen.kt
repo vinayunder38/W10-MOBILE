@@ -21,7 +21,7 @@ fun DesktopScreen() {
     val prefs = remember { context.getSharedPreferences("w10_settings", 0) }
     var darkMode by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
     var start by remember { mutableStateOf(false) }
-    var active by remember { mutableStateOf<WindowState?>(null) }
+    val windows = remember { mutableStateListOf<WindowState>() }
     val apps = desktopApps
     val background = if (darkMode) {
         Brush.linearGradient(listOf(Color(0xFF0876B9), Color(0xFF142B59), Color(0xFF08152E)))
@@ -30,46 +30,79 @@ fun DesktopScreen() {
     }
     val desktopText = if (darkMode) Color.White else Color(0xFF172B45)
 
+    fun focusWindow(window: WindowState) {
+        val index = windows.indexOfFirst { it.windowId == window.windowId }
+        if (index >= 0) {
+            val focused = windows.removeAt(index).copy(minimized = false)
+            windows.add(focused)
+        }
+    }
+
+    fun updateWindow(window: WindowState, transform: (WindowState) -> WindowState) {
+        val index = windows.indexOfFirst { it.windowId == window.windowId }
+        if (index >= 0) windows[index] = transform(windows[index])
+    }
+
+    fun openApp(app: String) {
+        if (windows.size < 3) {
+            val newWindow = WindowState(app)
+            windows.add(newWindow)
+        } else {
+            focusWindow(windows.last())
+        }
+        start = false
+    }
+
     Box(Modifier.fillMaxSize().background(background)) {
         Column(Modifier.fillMaxSize().padding(bottom = 58.dp)) {
             Text("W10 Mobile", color = desktopText, modifier = Modifier.padding(14.dp))
-            DesktopIcons(apps) { app -> active = WindowState(app) }
+            DesktopIcons(apps) { app -> openApp(app) }
         }
-        active?.let { window ->
+
+        windows.toList().forEach { window ->
             if (!window.minimized) {
                 WindowManager(
                     state = window,
-                    onMinimize = { active = window.copy(minimized = true) },
+                    onMinimize = { updateWindow(window) { it.copy(minimized = true) } },
                     onToggleMaximize = {
-                        active = window.copy(
-                            maximized = !window.maximized,
-                            snapSide = 0,
-                            offsetX = 0f,
-                            offsetY = 0f
-                        )
+                        updateWindow(window) {
+                            it.copy(
+                                maximized = !it.maximized,
+                                snapSide = 0,
+                                offsetX = 0f,
+                                offsetY = 0f
+                            )
+                        }
                     },
-                    onClose = { active = null },
+                    onClose = { windows.removeAll { it.windowId == window.windowId } },
                     onMove = { dx, dy ->
-                        active = window.copy(
-                            offsetX = (window.offsetX + dx).coerceIn(-420f, 420f),
-                            offsetY = (window.offsetY + dy).coerceIn(-520f, 520f),
-                            snapSide = 0
-                        )
+                        updateWindow(window) {
+                            it.copy(
+                                offsetX = (it.offsetX + dx).coerceIn(-420f, 420f),
+                                offsetY = (it.offsetY + dy).coerceIn(-520f, 520f),
+                                snapSide = 0
+                            )
+                        }
                     },
                     onResize = { dx, dy, width, height ->
-                        active = window.copy(
-                            widthFraction = (window.widthFraction + dx / width).coerceIn(0.55f, 0.98f),
-                            heightFraction = (window.heightFraction + dy / height).coerceIn(0.45f, 0.94f)
-                        )
+                        updateWindow(window) {
+                            it.copy(
+                                widthFraction = (it.widthFraction + dx / width).coerceIn(0.55f, 0.98f),
+                                heightFraction = (it.heightFraction + dy / height).coerceIn(0.45f, 0.94f)
+                            )
+                        }
                     },
                     onSnap = { side ->
-                        active = window.copy(
-                            snapSide = side,
-                            maximized = false,
-                            offsetX = 0f,
-                            offsetY = 0f
-                        )
-                    }
+                        updateWindow(window) {
+                            it.copy(
+                                snapSide = side,
+                                maximized = false,
+                                offsetX = 0f,
+                                offsetY = 0f
+                            )
+                        }
+                    },
+                    onFocus = { focusWindow(window) }
                 ) {
                     when (window.appId) {
                         "Settings" -> SettingsScreen(
@@ -87,28 +120,22 @@ fun DesktopScreen() {
                 }
             }
         }
+
         if (start) {
             Box(
                 Modifier.align(Alignment.BottomStart).padding(bottom = 58.dp)
                     .fillMaxWidth(.88f).heightIn(max = 440.dp)
             ) {
-                StartMenu(apps) { app ->
-                    active = WindowState(app)
-                    start = false
-                }
+                StartMenu(apps) { app -> openApp(app) }
             }
         }
-        Column(Modifier.align(Alignment.BottomCenter)) {
-            if (active?.minimized == true) {
-                TextButton(onClick = { active = active?.copy(minimized = false) }) {
-                    Text("Restore " + active?.title)
-                }
-            }
-            Taskbar(
-                onStart = { start = !start },
-                onBrowser = { active = WindowState("Browser") },
-                onFiles = { active = WindowState("Files") }
-            )
-        }
+
+        Taskbar(
+            onStart = { start = !start },
+            onBrowser = { openApp("Browser") },
+            onFiles = { openApp("Files") },
+            windows = windows.toList(),
+            onWindowClick = { focusWindow(it) }
+        )
     }
 }
