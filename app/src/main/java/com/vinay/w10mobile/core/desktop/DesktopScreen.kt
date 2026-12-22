@@ -26,19 +26,14 @@ fun DesktopScreen() {
     var start by remember { mutableStateOf(false) }
     val windows = remember { mutableStateListOf<WindowState>() }
     val apps = desktopApps
-    val background = if (darkMode) {
-        Brush.linearGradient(listOf(Color(0xFF0876B9), Color(0xFF142B59), Color(0xFF08152E)))
-    } else {
-        Brush.linearGradient(listOf(Color(0xFF62B5E8), Color(0xFFB5DDF5), Color(0xFFEEF7FC)))
-    }
-    val desktopText = if (darkMode) Color.White else Color(0xFF172B45)
+    val wallpaper = Brush.linearGradient(
+        listOf(Color(0xFF06152F), Color(0xFF075B9A), Color(0xFF087EC1), Color(0xFF06152F))
+    )
+    val desktopText = Color.White
 
     fun focusWindow(window: WindowState) {
         val index = windows.indexOfFirst { it.windowId == window.windowId }
-        if (index >= 0) {
-            val focused = windows.removeAt(index).copy(minimized = false)
-            windows.add(focused)
-        }
+        if (index >= 0) windows.add(windows.removeAt(index).copy(minimized = false))
     }
 
     fun updateWindow(window: WindowState, transform: (WindowState) -> WindowState) {
@@ -47,84 +42,66 @@ fun DesktopScreen() {
     }
 
     fun openApp(app: String) {
-        if (windows.size < 3) {
-            val newWindow = WindowState(app)
-            windows.add(newWindow)
+        val existing = windows.firstOrNull { it.appId == app }
+        if (existing != null) {
+            focusWindow(existing)
+        } else if (windows.size < 3) {
+            windows.add(WindowState(app))
         } else {
+            android.widget.Toast.makeText(context, "Close an open window first (3-window limit)", android.widget.Toast.LENGTH_SHORT).show()
             focusWindow(windows.last())
         }
         start = false
     }
 
-    Box(Modifier.fillMaxSize().background(background)) {
-        Column(Modifier.fillMaxSize().padding(bottom = 58.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("W10 Mobile", color = desktopText, modifier = Modifier.weight(1f))
+    Box(Modifier.fillMaxSize().background(wallpaper)) {
+        // Desktop shortcuts occupy the left side like a Windows desktop.
+        Column(Modifier.fillMaxSize().padding(start = 6.dp, top = 8.dp, bottom = 58.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("W10", color = desktopText, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                 TextButton(onClick = {
                     val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).apply {
                         putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(context, com.vinay.w10mobile.wallpaper.W10LiveWallpaperService::class.java))
                     }
                     try { context.startActivity(intent) } catch (_: Exception) {
-                        android.widget.Toast.makeText(context, "Live wallpaper settings unavailable", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(context, "Wallpaper settings unavailable", android.widget.Toast.LENGTH_SHORT).show()
                     }
-                }) { Text("Live wallpaper", color = desktopText) }
+                }) { Text("Personalize", color = desktopText) }
             }
-            DesktopIcons(apps) { app -> openApp(app) }
+            DesktopIcons(apps, onOpen = ::openApp)
         }
 
-        for (window in windows.toList()) {
+        windows.toList().forEach { window ->
             if (!window.minimized) {
                 WindowManager(
                     state = window,
                     onMinimize = { updateWindow(window) { it.copy(minimized = true) } },
                     onToggleMaximize = {
-                        updateWindow(window) {
-                            it.copy(
-                                maximized = !it.maximized,
-                                snapSide = 0,
-                                offsetX = 0f,
-                                offsetY = 0f
-                            )
-                        }
+                        updateWindow(window) { it.copy(maximized = !it.maximized, snapSide = 0, offsetX = 0f, offsetY = 0f) }
                     },
                     onClose = { windows.removeAll { it.windowId == window.windowId } },
                     onMove = { dx, dy ->
                         updateWindow(window) {
-                            it.copy(
-                                offsetX = (it.offsetX + dx).coerceIn(-420f, 420f),
-                                offsetY = (it.offsetY + dy).coerceIn(-520f, 520f),
-                                snapSide = 0
-                            )
+                            it.copy(offsetX = (it.offsetX + dx).coerceIn(-420f, 420f),
+                                offsetY = (it.offsetY + dy).coerceIn(-520f, 520f), snapSide = 0)
                         }
                     },
                     onResize = { dx, dy, width, height ->
-                        updateWindow(window) {
-                            it.copy(
-                                widthFraction = (it.widthFraction + dx / width).coerceIn(0.55f, 0.98f),
-                                heightFraction = (it.heightFraction + dy / height).coerceIn(0.45f, 0.94f)
-                            )
+                        if (width > 0f && height > 0f) updateWindow(window) {
+                            it.copy(widthFraction = (it.widthFraction + dx / width).coerceIn(0.55f, 0.98f),
+                                heightFraction = (it.heightFraction + dy / height).coerceIn(0.45f, 0.94f))
                         }
                     },
-                    onSnap = { side ->
-                        updateWindow(window) {
-                            it.copy(
-                                snapSide = side,
-                                maximized = false,
-                                offsetX = 0f,
-                                offsetY = 0f
-                            )
-                        }
-                    },
+                    onSnap = { side -> updateWindow(window) {
+                        it.copy(snapSide = side, maximized = false, offsetX = 0f, offsetY = 0f)
+                    } },
                     onFocus = { focusWindow(window) }
                 ) {
                     when (window.appId) {
-                        "Settings" -> SettingsScreen(
-                            darkMode = darkMode,
-                            onDarkModeChange = {
-                                darkMode = it
-                                prefs.edit().putBoolean("dark", it).apply()
-                            }
-                        )
+                        "Settings" -> SettingsScreen(darkMode = darkMode, onDarkModeChange = {
+                            darkMode = it
+                            prefs.edit().putBoolean("dark", it).apply()
+                        })
                         "Notepad" -> W10Notepad()
                         "Calculator" -> W10Calculator()
                         "Browser" -> W10Browser()
@@ -135,11 +112,9 @@ fun DesktopScreen() {
         }
 
         if (start) {
-            Box(
-                Modifier.align(Alignment.BottomStart).padding(bottom = 58.dp)
-                    .fillMaxWidth(.88f).heightIn(max = 440.dp)
-            ) {
-                StartMenu(apps) { app -> openApp(app) }
+            Box(Modifier.align(Alignment.BottomStart).padding(bottom = 54.dp)
+                .fillMaxWidth(0.88f).heightIn(max = 440.dp)) {
+                StartMenu(apps, onLaunch = ::openApp)
             }
         }
 
@@ -148,7 +123,7 @@ fun DesktopScreen() {
             onBrowser = { openApp("Browser") },
             onFiles = { openApp("Files") },
             windows = windows.toList(),
-            onWindowClick = { focusWindow(it) }
+            onWindowClick = ::focusWindow
         )
     }
 }
