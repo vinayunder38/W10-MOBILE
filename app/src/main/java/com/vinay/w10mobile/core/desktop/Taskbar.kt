@@ -3,7 +3,8 @@ package com.vinay.w10mobile.core.desktop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,31 +29,39 @@ fun Taskbar(
     var clock by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         while (true) {
-            clock = SimpleDateFormat("HH:mm\\nEEE, dd MMM", Locale.getDefault()).format(Date())
-            delay(1000)
+            clock = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) + "\n" +
+                SimpleDateFormat("EEE, dd MMM", Locale.getDefault()).format(Date())
+            delay(15000)
         }
     }
     Row(
-        Modifier.fillMaxWidth().height(58.dp).background(Color(0xE8172438)),
+        Modifier.fillMaxWidth().height(54.dp).background(Color(0xF20B1728)),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = onStart) { Icon(Icons.Default.Menu, "Start", tint = Color.White) }
+        IconButton(onClick = onStart, modifier = Modifier.width(48.dp)) {
+            // Four-pane Windows-style Start mark.
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Box(Modifier.size(8.dp).background(Color.White))
+                    Box(Modifier.size(8.dp).background(Color.White))
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Box(Modifier.size(8.dp).background(Color.White))
+                    Box(Modifier.size(8.dp).background(Color.White))
+                }
+            }
+        }
         IconButton(onClick = onBrowser) { Icon(Icons.Default.Language, "Browser", tint = Color.White) }
         IconButton(onClick = onFiles) { Icon(Icons.Default.Folder, "Files", tint = Color.White) }
-        windows.forEach { window ->
-            TextButton(
-                onClick = { onWindowClick(window) },
-                contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    (if (window.minimized) "· " else "▣ ") + window.title,
-                    color = if (window.minimized) Color(0xFFB9C7D8) else Color.White,
-                    fontSize = 11.sp,
-                    maxLines = 1
-                )
+        windows.take(2).forEach { window ->
+            TextButton(onClick = { onWindowClick(window) },
+                contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) {
+                Text((if (window.minimized) "· " else "▣ ") + window.title,
+                    color = Color.White, fontSize = 10.sp, maxLines = 1)
             }
         }
         Spacer(Modifier.weight(1f))
-        Text(clock, color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp))
+        Text(clock, color = Color.White, fontSize = 10.sp,
+            lineHeight = 12.sp, modifier = Modifier.padding(horizontal = 8.dp))
     }
 }
