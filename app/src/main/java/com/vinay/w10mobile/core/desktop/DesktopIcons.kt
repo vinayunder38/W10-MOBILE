@@ -18,7 +18,7 @@ import com.vinay.w10mobile.core.launcher.DesktopApp
 @Composable
 fun DesktopIcons(apps: List<DesktopApp>, onOpen: (String) -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth(0.38f).weight(1f),
+        modifier = Modifier.fillMaxWidth(0.38f).fillMaxHeight(),
         verticalArrangement = Arrangement.Top,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
